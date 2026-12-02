@@ -472,6 +472,8 @@ export interface GameState {
   difficulty: Difficulty
   maxPlayers: number
   serverBrand: string
+  minY: number
+  height: number
 }
 
 export type LevelType =
