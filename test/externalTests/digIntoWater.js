@@ -50,7 +50,7 @@ module.exports = () => async (bot) => {
 
   // A server may send the ice back unchanged while it is dug (some do when a dig starts, and a busy one can send it
   // just before the water), and the dig rightly ignores that. What matters is the first update that changes the
-  // block: it must be water, never air, or the dig would have finished the old way and this test would prove nothing.
+  // block: it must be water, never air, or the dig would have finished on air and this test would prove nothing.
   const firstChange = seen.find(update => !update.startsWith('ice '))
   assert(firstChange?.startsWith('water'), `the ice should have become water: ${seen.join(', ')}`)
   assert(took < digTime, `the dig should finish when the ice is gone, took ${Math.round(took)}ms (digTime ${digTime}ms): ${seen.join(', ')}`)
