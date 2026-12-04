@@ -17,6 +17,15 @@ module.exports = () => async (bot) => {
       timeout: 5000,
       checkCondition: (msg) => msg.startsWith('Given') || msg.startsWith('Gave')
     })
+    // The example digs and builds at x=50, outside the area the harness resets, so lay flat
+    // ground there for every attempt to start from. Dirt, unlike grass, has the same name
+    // in every version.
+    const groundY = bot.test.groundY
+    bot.chat(`/fill 48 ${groundY - 2} -2 52 ${groundY - 1} 2 dirt`)
+    bot.chat(`/fill 48 ${groundY} -2 52 ${groundY + 2} 2 air`)
+    // On a retry the bot is still an operator, and an /op that changes nothing prints no
+    // confirmation. Deop first so the /op always confirms.
+    bot.chat(`/deop ${name}`)
     bot.chat(`/op ${name}`) // to counteract spawn protection
     bot.chat(`/give ${name} dirt 64`)
     await Promise.all([opped, given])

@@ -10,6 +10,9 @@ module.exports = () => async (bot) => {
       timeout: 5000,
       checkCondition: (msg) => msg.includes(`Opped ${name}`) || msg.includes(`Made ${name} a server operator`)
     })
+    // On a retry the bot is still an operator, and an /op that changes nothing prints no
+    // confirmation. Deop first so the /op always confirms.
+    bot.chat(`/deop ${name}`)
     bot.chat(`/op ${name}`) // to counteract spawn protection
     await opped
     await bot.test.tellAndListen(name, 'fly', (message) => {
