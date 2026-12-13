@@ -105,6 +105,49 @@ for (const supportedVersion of mineflayer.testedVersions) {
         }
         return loginPacket
       }
+
+      bot.test.generateRespawnPacket = () => {
+        const loginPacket = bot.test.generateLoginPacket()
+        let respawnPacket
+        if (bot.supportFeature('usesLoginPacket')) {
+          loginPacket.worldName = 'minecraft:overworld'
+          loginPacket.hashedSeed = [0, 0]
+          respawnPacket = {
+            // 1.19+ the `dimension` filed is a string in respawn packet and undefined in login packet, in previous versions it's same NBT data in login/respawn
+            dimension: bot.supportFeature('dimensionDataInCodec') ? 'minecraft:overworld' : loginPacket.dimension,
+            worldName: loginPacket.worldName,
+            hashedSeed: loginPacket.hashedSeed,
+            gamemode: 0,
+            previousGamemode: 255,
+            isDebug: false,
+            isFlat: false,
+            copyMetadata: true,
+            death: {
+              dimensionName: '',
+              location: {
+                x: 0,
+                y: 0,
+                z: 0
+              }
+            }
+          }
+          if (bot.supportFeature('spawnRespawnWorldDataField')) {
+            respawnPacket = {
+              worldState: respawnPacket
+            }
+            respawnPacket.worldState.name = loginPacket.worldName
+            respawnPacket.worldState.dimension = loginPacket.dimension
+          }
+        } else {
+          respawnPacket = {
+            dimension: 0,
+            hashedSeed: [0, 0],
+            gamemode: 0,
+            levelType: 'default'
+          }
+        }
+        return respawnPacket
+      }
     })
     afterEach((done) => {
       if (bot._client.ended) done()
@@ -1139,6 +1182,31 @@ for (const supportedVersion of mineflayer.testedVersions) {
     })
 
     describe('entities', () => {
+      it('effects end with a respawn', (done) => {
+        const loginPacket = bot.test.generateLoginPacket()
+        server.on('playerJoin', async (client) => {
+          await bot.test.pluginsLoaded
+          bot.once('entityEffect', (entity) => {
+            assert.strictEqual(entity, bot.entity)
+            assert.ok(bot.entity.effects[3])
+            bot.once('respawn', () => {
+              assert.deepStrictEqual(bot.entity.effects, {})
+              done()
+            })
+            client.write('respawn', bot.test.generateRespawnPacket())
+          })
+          client.write('login', loginPacket)
+          client.write('entity_effect', {
+            entityId: loginPacket.entityId,
+            effectId: 3,
+            amplifier: 1,
+            duration: 600,
+            hideParticles: false,
+            flags: 0
+          })
+        })
+      })
+
       it('entity id changes on login', (done) => {
         const loginPacket = bot.test.generateLoginPacket()
         server.on('playerJoin', (client) => {
