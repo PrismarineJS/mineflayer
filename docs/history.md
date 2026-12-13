@@ -1,8 +1,5 @@
-## 4.37.0
-
 ## 4.39.1
 * [fix(team): emit removed Team instance in teamRemoved event (#4260)](https://github.com/PrismarineJS/mineflayer/commit/d8a1f451b23924d2f85fadc4806a2815363075f6) (thanks @Kizuno18)
-* [ci: compare test durations against the slowest of master's last 10 runs (#4180)](https://github.com/PrismarineJS/mineflayer/commit/5a252e6d258882b042e60e21c37d552cdf3b3380) (thanks @u9g)
 * [entities: read the 1.21.2+ entity_teleport layout (velocity, float rotation, relative flags) (#4062)](https://github.com/PrismarineJS/mineflayer/commit/5a19e8302b74f0ec39d84f45a68525246b6a429b) (thanks @u9g)
 * [scoreboard: read the 1.20.3+ objective and score packets (#4112)](https://github.com/PrismarineJS/mineflayer/commit/bfefb7f5d7b53fecd9a8ac60ad7c2affa8d55012) (thanks @u9g)
 * [physics: a teleport leaves the standing flag alone (#4108)](https://github.com/PrismarineJS/mineflayer/commit/c6b0f2b01ea1df630525af4e6a36248eb7b62edc) (thanks @u9g)
@@ -21,10 +18,8 @@
 * [Throw a descriptive error when bot.chat is called before login (#4101)](https://github.com/PrismarineJS/mineflayer/commit/401bd0d649ba136d1230bf3f948ed0183251582e) (thanks @u9g)
 * [Normalize open_window titles to ChatMessage (#4102)](https://github.com/PrismarineJS/mineflayer/commit/5e686a8c5e4fe775fb99534a58e2e9dab5c7fd5d) (thanks @u9g)
 * [Track the abilities the server grants (#4083)](https://github.com/PrismarineJS/mineflayer/commit/2b2505b824b4a77f71bce27a1e83a59c4982ed8c) (thanks @u9g)
-* [test(nether): let retries pass by respecting the player's portal cooldown (#4067)](https://github.com/PrismarineJS/mineflayer/commit/a2e978f8aa5f4406968c6ba63b04b4a9c5fb39c3) (thanks @u9g)
 * [fix: make bot.controlState's properties enumerable (#4073)](https://github.com/PrismarineJS/mineflayer/commit/ed62ffb211c225e959748c14041fc087b108949b) (thanks @u9g)
 * [fix: clear a container's lid open count when its block is replaced; test(useChests): await the fill commands before opening the chest (#4059)](https://github.com/PrismarineJS/mineflayer/commit/e54c4017569cf9fae77f85b30115b4f45ed6c269) (thanks @u9g)
-* [ci: only flag tests 2x and 10s slower than master (#4117)](https://github.com/PrismarineJS/mineflayer/commit/cdfb54df6d4140106dfcb9b12b4b05da48813bf3) (thanks @u9g)
 * [Fix resource pack accept sending an all-zero UUID on 1.20.3+ (#4061)](https://github.com/PrismarineJS/mineflayer/commit/7f188fb3c0987c95f5c504694fddb472ce33f592) (thanks @u9g)
 * [build: make the mineflayer self-dependency install under pnpm as well as npm (#4060)](https://github.com/PrismarineJS/mineflayer/commit/bdba9566fe1a3c6cae51c70266b72d1b475ae59f) (thanks @u9g)
 * [test: replace fixed sleeps in external tests with event waits (#4034)](https://github.com/PrismarineJS/mineflayer/commit/245773068fa981098acbe902e0c60e6db07c077c) (thanks @u9g)
