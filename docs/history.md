@@ -1,4 +1,7 @@
 ## 4.39.1
+
+## 4.39.2
+
 * [fix(team): emit removed Team instance in teamRemoved event (#4260)](https://github.com/PrismarineJS/mineflayer/commit/d8a1f451b23924d2f85fadc4806a2815363075f6) (thanks @Kizuno18)
 * [entities: read the 1.21.2+ entity_teleport layout (velocity, float rotation, relative flags) (#4062)](https://github.com/PrismarineJS/mineflayer/commit/5a19e8302b74f0ec39d84f45a68525246b6a429b) (thanks @u9g)
 * [scoreboard: read the 1.20.3+ objective and score packets (#4112)](https://github.com/PrismarineJS/mineflayer/commit/bfefb7f5d7b53fecd9a8ac60ad7c2affa8d55012) (thanks @u9g)
