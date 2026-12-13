@@ -2385,6 +2385,28 @@ for (const supportedVersion of mineflayer.testedVersions) {
         assert.deepStrictEqual(bot.teams.red.members, ['bob'])
         assert.strictEqual(bot.teamMap.bob, bot.teams.red)
       })
+
+      it('passes the removed Team instance to teamRemoved listeners', async () => {
+        const teamPacketName = bot.supportFeature('teamUsesScoreboard') ? 'scoreboard_team' : 'teams'
+        const mappedMode = registry.version['>=']('1.21.6')
+        const [client] = await once(server, 'playerJoin')
+        await client.write('login', bot.test.generateLoginPacket())
+
+        client.write(teamPacketName, teamAddPacket('blue', ['alice']))
+        const [created] = await once(bot, 'teamCreated')
+        assert.strictEqual(bot.teams.blue, created)
+        assert.strictEqual(bot.teamMap.alice, created)
+
+        const removedPromise = once(bot, 'teamRemoved')
+        client.write(teamPacketName, {
+          team: 'blue',
+          mode: mappedMode ? 'remove' : 1
+        })
+        const [removed] = await removedPromise
+        assert.strictEqual(removed, created)
+        assert.strictEqual(bot.teams.blue, undefined)
+        assert.strictEqual(bot.teamMap.alice, undefined)
+      })
     })
 
     describe('block prediction sequence', () => {
