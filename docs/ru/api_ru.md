@@ -491,7 +491,7 @@
 ### mineflayer.Container
 
 Дополнение к `windows.Window` для сундуков, раздатчиков и прочих.
-Смотрите `bot.openContainer(chestBlock или minecartchestEntity)`.
+Смотрите [bot.openContainer(containerBlock or containerEntity, direction?, cursorPos?)](#botopencontainercontainerblock-or-containerentity-direction-cursorpos).
 
 ### mineflayer.Furnace
 

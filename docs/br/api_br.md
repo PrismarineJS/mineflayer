@@ -421,7 +421,7 @@ Veja [prismarine-recipe](https://github.com/PrismarineJS/prismarine-recipe).
 ### mineflayer.Container
 
 Estende windows.Window para baús, dispensadores, etc...
-Veja `bot.openContainer(blocoDoBaú ou entidadeDeCarrinhoDeMinério)`.
+Veja [bot.openContainer(containerBlock or containerEntity)](#botopencontainercontainerblock-or-containerentity).
 
 ### mineflayer.Furnace
 

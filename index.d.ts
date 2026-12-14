@@ -369,13 +369,15 @@ export interface Bot extends TypedEmitter<BotEvents> {
     pages: string[]
   ) => Promise<void>
 
-  openContainer: (chest: Block | Entity, direction?: Vec3, cursorPos?: Vec3) => Promise<Chest | Dispenser>
+  openContainer: (container: Block | Entity, direction?: Vec3, cursorPos?: Vec3) => Promise<Chest | Dispenser>
 
-  openChest: (chest: Block | Entity, direction?: number, cursorPos?: Vec3) => Promise<Chest>
+  /** @deprecated Same as `openContainer` */
+  openChest: (chest: Block | Entity, direction?: Vec3, cursorPos?: Vec3) => Promise<Chest>
 
   openFurnace: (furnace: Block) => Promise<Furnace>
 
-  openDispenser: (dispenser: Block) => Promise<Dispenser>
+  /** @deprecated Same as `openContainer` */
+  openDispenser: (dispenser: Block | Entity, direction?: Vec3, cursorPos?: Vec3) => Promise<Dispenser>
 
   openEnchantmentTable: (enchantmentTable: Block) => Promise<EnchantmentTable>
 
