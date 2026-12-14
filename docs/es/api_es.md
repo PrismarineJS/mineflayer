@@ -423,7 +423,7 @@ Mira [prismarine-recipe](https://github.com/PrismarineJS/prismarine-recipe)
 ### mineflayer.Container
 
 Extiende windows.Window para cofres, dispensadores, etc...
-Mira `bot.openContainer(chestBlock o minecartchestEntity)`.
+Mira [bot.openContainer(containerBlock or containerEntity)](#botopencontainercontainerblock-or-containerentity).
 
 ### mineflayer.Furnace
 
