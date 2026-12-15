@@ -1895,6 +1895,38 @@ for (const supportedVersion of mineflayer.testedVersions) {
           }
         })
       })
+
+      it('uses and releases an item with the fields the vanilla client sends', (done) => {
+        server.on('playerJoin', async (client) => {
+          await bot.test.pluginsLoaded
+          const loggedIn = once(bot, 'login')
+          await client.write('login', bot.test.generateLoginPacket())
+          await loggedIn
+          const writes = {}
+          bot._client.write = (name, params) => { writes[name] = params }
+          bot.quickBarSlot = 0
+          bot.inventory.updateSlot(bot.QUICK_BAR_START, new Item(registry.itemsByName.stone.id, 1))
+          bot.activateItem()
+          bot.deactivateItem()
+          try {
+            if (bot.supportFeature('useItemWithBlockPlace')) {
+              const { location, direction, cursorX, cursorY, cursorZ } = writes.block_place
+              assert.deepStrictEqual(
+                { x: location.x, y: location.y, z: location.z, direction, cursorX, cursorY, cursorZ },
+                { x: -1, y: -1, z: -1, direction: -1, cursorX: 0, cursorY: 0, cursorZ: 0 }
+              )
+            }
+            const { status, location, face } = writes.block_dig
+            assert.deepStrictEqual(
+              { status, x: location.x, y: location.y, z: location.z, face },
+              { status: 5, x: 0, y: 0, z: 0, face: 0 }
+            )
+            done()
+          } catch (err) {
+            done(err)
+          }
+        })
+      })
     })
 
     describe('heldItemChanged', () => {
