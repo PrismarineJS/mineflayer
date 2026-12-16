@@ -153,8 +153,8 @@ export interface BotEvents {
   scoreboardCreated: (scoreboard: ScoreBoard) => Promise<void> | void
   scoreboardDeleted: (scoreboard: ScoreBoard) => Promise<void> | void
   scoreboardTitleChanged: (scoreboard: ScoreBoard) => Promise<void> | void
-  scoreUpdated: (scoreboard: ScoreBoard, item: number) => Promise<void> | void
-  scoreRemoved: (scoreboard: ScoreBoard, item: number) => Promise<void> | void
+  scoreUpdated: (scoreboard: ScoreBoard, item: ScoreBoardItem) => Promise<void> | void
+  scoreRemoved: (scoreboard: ScoreBoard, item: ScoreBoardItem) => Promise<void> | void
   scoreboardPosition: (position: DisplaySlot, scoreboard: ScoreBoard) => Promise<void> | void
   teamCreated: (team: Team) => Promise<void> | void
   teamRemoved: (team: Team) => Promise<void> | void
