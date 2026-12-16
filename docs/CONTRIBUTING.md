@@ -23,6 +23,13 @@ Mineflayer has two kind of tests :
 The objective of these tests is to know automatically what works and what doesn't in mineflayer, so it's easier to make mineflayer work.
 
 
+### Testing TypeScript declarations
+
+When you add or change a public API, add a consumer example to
+[the type tests](../test/typings/consumer.ts). Run `npm run test:types` to check
+it without starting a server or emitting JavaScript. Use `@ts-expect-error` with
+a reason when testing a call TypeScript should reject.
+
 ## Running tests
 You can run tests for Different Minecraft versions using the `-g` flag with npm run mocha_test. For example:
 
