@@ -7,7 +7,8 @@
   "scripts": {
     "mocha_test": "mocha --reporter ./test/common/durationsReporter.js --exit",
     "test": "npm run mocha_test",
-    "pretest": "npm run lint",
+    "pretest": "npm run lint && npm run test:types",
+    "test:types": "tsc --noEmit --strict --skipLibCheck --module commonjs --target es2020 test/typings/consumer.ts",
     "lint": "standard && standard-markdown",
     "fix": "standard --fix && standard-markdown --fix",
     "prepublishOnly": "cp docs/README.md README.md"

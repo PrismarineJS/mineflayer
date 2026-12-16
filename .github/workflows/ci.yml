@@ -21,6 +21,7 @@ jobs:
       with:
         node-version: 24
     - run: npm i && npm run lint
+    - run: npm run test:types
   
   PrepareSupportedVersions:
     runs-on: ubuntu-latest
