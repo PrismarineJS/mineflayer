@@ -1619,6 +1619,36 @@ for (const supportedVersion of mineflayer.testedVersions) {
         })
       })
 
+      it('tracks the eye height of the swimming pose', async function () {
+        const poseKey = bot.registry.entitiesByName.player?.metadataKeys?.indexOf('pose')
+        if (!bot.registry.supportFeature('mcDataHasEntityMetadata') || !(poseKey >= 0)) this.skip()
+
+        const client = (await once(server, 'playerJoin'))[0]
+        client.write('login', bot.test.generateLoginPacket())
+        await once(bot, 'login')
+        const sendPose = (pose) => bot._client.emit('entity_metadata', {
+          entityId: bot.entity.id,
+          metadata: [{ key: poseKey, type: 'entity_pose', value: pose }]
+        })
+        const sendFlags = (flags) => bot._client.emit('entity_metadata', {
+          entityId: bot.entity.id,
+          metadata: [{ key: 0, type: 'byte', value: flags }]
+        })
+
+        assert.strictEqual(bot.entity.eyeHeight, 1.62)
+        sendPose(3) // swimming / crawling
+        assert.strictEqual(bot.entity.eyeHeight, 0.4)
+        sendFlags(2) // the sneak flag must not override the swimming pose
+        assert.strictEqual(bot.entity.eyeHeight, 0.4)
+        sendPose(5) // crouching pose, still sneaking
+        assert.strictEqual(bot.entity.eyeHeight, 1.27)
+        sendPose(3)
+        assert.strictEqual(bot.entity.eyeHeight, 0.4)
+        sendFlags(0)
+        sendPose(0) // standing again
+        assert.strictEqual(bot.entity.eyeHeight, 1.62)
+      })
+
       it('applies the 1.21.2+ entity_teleport relative flags', async function () {
         if (!bot.supportFeature('entityTeleportHasRelativeFlags')) {
           this.skip()
