@@ -1927,6 +1927,62 @@ for (const supportedVersion of mineflayer.testedVersions) {
         })
       })
 
+      it('emits heldItemChanged only once per actual change to the held item', (done) => {
+        const Item = require('prismarine-item')(supportedVersion)
+        const QUICK_BAR_SLOT = 0
+        const HOTBAR_START = 36
+        const stoneId = registry.itemsByName.stone.id
+        const dirtId = registry.itemsByName.dirt.id
+        const changes = []
+
+        server.on('playerJoin', async (client) => {
+          try {
+            bot.on('heldItemChanged', (heldItem) => {
+              changes.push(heldItem ? [heldItem.name, heldItem.count] : null)
+            })
+            client.write('login', bot.test.generateLoginPacket())
+            client.write('held_item_slot', { slot: QUICK_BAR_SLOT })
+            await sleep(300)
+            changes.length = 0
+
+            // Writing the held slot emits once, not twice
+            client.write('set_slot', {
+              windowId: 0,
+              slot: HOTBAR_START + QUICK_BAR_SLOT,
+              item: Item.toNotch(new Item(stoneId, 1))
+            })
+            await sleep(300)
+            assert.deepStrictEqual(changes, [['stone', 1]])
+
+            // Writing another slot, then rewriting the same held stack, emits nothing
+            client.write('set_slot', {
+              windowId: 0,
+              slot: HOTBAR_START + 1,
+              item: Item.toNotch(new Item(dirtId, 1))
+            })
+            client.write('set_slot', {
+              windowId: 0,
+              slot: HOTBAR_START + QUICK_BAR_SLOT,
+              item: Item.toNotch(new Item(stoneId, 1))
+            })
+            await sleep(300)
+            assert.deepStrictEqual(changes, [['stone', 1]])
+
+            // A count change on the held slot emits again
+            client.write('set_slot', {
+              windowId: 0,
+              slot: HOTBAR_START + QUICK_BAR_SLOT,
+              item: Item.toNotch(new Item(stoneId, 2))
+            })
+            await sleep(300)
+            assert.deepStrictEqual(changes, [['stone', 1], ['stone', 2]])
+            done()
+          } catch (err) {
+            done(err)
+          }
+        })
+      })
+
       it('emits heldItemChanged via updateSlot on the inventory', (done) => {
         const Item = require('prismarine-item')(supportedVersion)
         const QUICK_BAR_SLOT = 0
