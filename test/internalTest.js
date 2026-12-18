@@ -1139,6 +1139,24 @@ for (const supportedVersion of mineflayer.testedVersions) {
     })
 
     describe('entities', () => {
+      if (!registry.protocol.play.toClient.types.packet_swing_animation) {
+        it('maps legacy arm swings and eating to the correct entity events', async () => {
+          const [client] = await once(server, 'playerJoin')
+          await bot.test.pluginsLoaded
+          const events = []
+          bot.on('entitySwingArm', entity => events.push(['entitySwingArm', entity.id]))
+          bot.on('entityEat', entity => events.push(['entityEat', entity.id]))
+
+          const received = onceWithCleanup(bot._client, 'animation', { checkCondition: packet => packet.animation === 3 })
+          client.write('animation', { entityId: 7, animation: 0 })
+          client.write('animation', { entityId: 8, animation: 3 })
+          await received
+
+          const expected = version['<']('1.9') ? 'entityEat' : 'entitySwingArm'
+          assert.deepStrictEqual(events, [['entitySwingArm', 7], [expected, 8]])
+        })
+      }
+
       it('entity id changes on login', (done) => {
         const loginPacket = bot.test.generateLoginPacket()
         server.on('playerJoin', (client) => {
