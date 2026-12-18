@@ -1,4 +1,4 @@
-const { once } = require('../../lib/promise_utils')
+const assert = require('assert')
 const { Vec3 } = require('vec3')
 
 module.exports = () => async (bot) => {
@@ -11,8 +11,8 @@ module.exports = () => async (bot) => {
     populateBlockInventory = blocksByName.log
     craftItem = 'planks'
   } else if (bot.supportFeature('blockSchemeIsFlat')) {
-    populateBlockInventory = itemsByName.birch_log
-    craftItem = 'birch_planks'
+    populateBlockInventory = itemsByName.oak_log
+    craftItem = 'oak_planks'
   }
 
   function findCraftingTable () {
@@ -47,14 +47,28 @@ module.exports = () => async (bot) => {
     }
   }
 
-  // Test 2x2 crafting (log → planks)
-  await bot.test.setInventorySlot(36, new Item(populateBlockInventory.id, 1, 0))
+  // Reuse both crafting grids. Two logs make eight planks, then sixteen sticks.
+  await bot.test.setInventorySlot(36, new Item(populateBlockInventory.id, 2, 0))
+  if (bot.supportFeature('stateIdUsed')) {
+    await bot.test.setInventorySlot(9, new Item(itemsByName.honey_bottle.id, 1))
+    await bot.test.setInventorySlot(10, new Item(itemsByName.honey_bottle.id, 7))
+  }
   await bot.test.becomeSurvival()
-  await craft(1, craftItem)
+  await craft(2, craftItem)
+  await craft(4, 'stick')
+  assert.strictEqual(bot.inventory.count(itemsByName.stick.id), 16)
   await bot.test.setBlock({ x: 1, y: 0, z: 0, relative: true, blockName: 'crafting_table' })
-  bot.chat('/give @p stick 7')
-  await once(bot.inventory, 'updateSlot')
-  await bot.test.wait(500)
   const craftingTable = bot.findBlock({ matching: blocksByName.crafting_table.id })
-  await bot.craft(bot.recipesFor(itemsByName.ladder.id, null, null, true)[0], 1, craftingTable)
+  await bot.craft(bot.recipesFor(itemsByName.ladder.id, null, null, true)[0], 2, craftingTable)
+  assert.strictEqual(bot.inventory.count(itemsByName.ladder.id), 6)
+  assert.strictEqual(bot.inventory.count(itemsByName.stick.id), 2)
+
+  // Return to the player grid with split ingredients. The first craft
+  // leaves four bottles that must be put away before the next craft.
+  if (bot.supportFeature('stateIdUsed')) {
+    await bot.craft(bot.recipesFor(itemsByName.honey_block.id, null, 1)[0], 2)
+    assert.strictEqual(bot.inventory.count(itemsByName.honey_block.id), 2)
+    assert.strictEqual(bot.inventory.count(itemsByName.glass_bottle.id), 8)
+    assert.strictEqual(bot.inventory.selectedItem, null)
+  }
 }

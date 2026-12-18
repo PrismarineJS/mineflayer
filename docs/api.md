@@ -2107,6 +2107,10 @@ All the direction are relative to where the bot is looking at
 
 This function returns a `Promise`, with `void` as its argument when the crafting is complete and your inventory is updated.
 
+Leave room for items the recipe returns, such as empty bottles. On 1.17.1 and later,
+if there is no room for them, the promise can reject after the bot has received
+the crafted item. Check your inventory before retrying.
+
  * `recipe` - A `Recipe` instance. See `bot.recipesFor`.
  * `count` - How many times you wish to perform the operation.
    If you want to craft planks into `8` sticks, you would set

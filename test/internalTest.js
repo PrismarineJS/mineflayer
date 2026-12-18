@@ -2061,6 +2061,53 @@ for (const supportedVersion of mineflayer.testedVersions) {
         carriedItem: Item.toNotch(null)
       })
 
+      if (registry.supportFeature('stateIdUsed')) {
+        it('puts away the crafting result after moving a stack of the same item', async () => {
+          const [client] = await once(server, 'playerJoin')
+          client.write('login', bot.test.generateLoginPacket())
+          await once(bot, 'login')
+
+          const stick = registry.itemsByName.stick.id
+          const single = Item.toNotch(new Item(stick, 1))
+          const result = Item.toNotch(new Item(stick, 4))
+          const items = emptyItems(bot.inventory.slots.length)
+          items[0] = result
+          items[1] = items[3] = Item.toNotch(new Item(registry.itemsByName.oak_planks.id, 1))
+          items[9] = single
+          client.write('window_items', windowItemsPacket(0, items))
+          await once(bot, 'setWindowItems:0')
+
+          const sync = bot._syncWindow(bot.inventory)
+          await bot.clickWindow(9, 0, 0)
+          await bot.clickWindow(10, 0, 0)
+          const pickup = onceWithCleanup(client, 'window_click', { checkCondition: p => p.slot === 0 })
+          const stored = bot.putAway(0)
+          await pickup
+          const deposit = onceWithCleanup(client, 'window_click')
+          client.write('window_items', { ...windowItemsPacket(0, items), stateId: 2 })
+          await once(bot, 'setWindowItems:0')
+
+          // The first correction carries the existing stick. The grid is still intact.
+          items[9] = Item.toNotch(null)
+          client.write('window_items', { ...windowItemsPacket(0, items), stateId: 3, carriedItem: single })
+          await once(bot, 'setWindowItems:0')
+          items[10] = single
+          client.write('window_items', { ...windowItemsPacket(0, items), stateId: 4 })
+          await once(bot, 'setWindowItems:0')
+
+          const consumed = emptyItems(items.length)
+          consumed[10] = single
+          client.write('set_slot', { windowId: 0, stateId: 5, slot: 0, item: Item.toNotch(null) })
+          client.write('window_items', { ...windowItemsPacket(0, consumed), stateId: 6, carriedItem: result })
+          await stored
+          assert.strictEqual(bot.inventory.count(stick), 5)
+          assert.strictEqual(bot.inventory.selectedItem, null)
+          // Check the actual deposit, not just the predicted count.
+          assert.strictEqual((await deposit)[0].stateId, 6)
+          await sync
+        })
+      }
+
       it('opens a window whose early window_items reuses the id of a closed window', (done) => {
         const emeraldId = registry.itemsByName.emerald.id
 
