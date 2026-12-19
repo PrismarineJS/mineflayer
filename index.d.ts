@@ -382,7 +382,8 @@ export interface Bot extends TypedEmitter<BotEvents> {
   openAnvil: (anvil: Block) => Promise<Anvil>
 
   openVillager: (
-    villager: Entity
+    villager: Entity,
+    options?: { timeout?: number, signal?: AbortSignal }
   ) => Promise<Villager>
 
   trade: (
@@ -414,9 +415,9 @@ export interface Bot extends TypedEmitter<BotEvents> {
 
   transfer: (options: TransferOptions) => Promise<void>
 
-  openBlock: (block: Block, direction?: Vec3, cursorPos?: Vec3) => Promise<Window>
+  openBlock: (block: Block, direction?: Vec3, cursorPos?: Vec3, options?: { timeout?: number, signal?: AbortSignal }) => Promise<Window>
 
-  openEntity: (block: Entity, Class: new () => EventEmitter) => Promise<Window>
+  openEntity: (entity: Entity, options?: { timeout?: number, signal?: AbortSignal }) => Promise<Window>
 
   moveSlotItem: (
     sourceSlot: number,
