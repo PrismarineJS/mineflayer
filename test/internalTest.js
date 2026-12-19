@@ -2117,6 +2117,428 @@ for (const supportedVersion of mineflayer.testedVersions) {
           client.write('window_items', windowItemsPacket(1, emptyItems(chestData.slots)))
         })
       })
+
+      it('openBlock and openEntity open windows with and without options', async () => {
+        let nextId = 1
+        server.on('playerJoin', (client) => {
+          client.write('login', bot.test.generateLoginPacket())
+          const reply = () => {
+            const id = nextId++
+            client.write('open_window', openWindowPacket(id, chestData))
+            client.write('window_items', windowItemsPacket(id, emptyItems(chestData.slots)))
+          }
+          client.on('block_place', reply)
+          client.on('use_entity', reply)
+        })
+        await once(bot, 'login')
+        bot.lookAt = async () => {}
+
+        const w1 = await bot.openBlock({ position: vec3(1, 64, 1) })
+        assert.strictEqual(w1.type, chestData.key ?? chestData.type)
+        w1.close()
+
+        const w2 = await bot.openEntity({ id: 1, position: vec3(0, 0, 0) }, { timeout: 5000 })
+        assert.strictEqual(w2.type, chestData.key ?? chestData.type)
+        w2.close()
+      })
+
+      it('openBlock and openEntity clean up windowOpen listener on timeout', async () => {
+        server.on('playerJoin', (client) => client.write('login', bot.test.generateLoginPacket()))
+        await once(bot, 'login')
+        bot.lookAt = async () => {}
+
+        const baseline = bot.listenerCount('windowOpen')
+        await assert.rejects(
+          bot.openBlock({ position: vec3(1, 64, 1) }, undefined, undefined, { timeout: 30 }),
+          /did not fire within timeout/
+        )
+        assert.strictEqual(bot.listenerCount('windowOpen'), baseline)
+
+        await assert.rejects(
+          bot.openEntity({ id: 1, position: vec3(0, 0, 0) }, { timeout: 30 }),
+          /did not fire within timeout/
+        )
+        assert.strictEqual(bot.listenerCount('windowOpen'), baseline)
+      })
+
+      it('openBlock and openEntity clean up windowOpen listener when AbortSignal aborts', async () => {
+        server.on('playerJoin', (client) => client.write('login', bot.test.generateLoginPacket()))
+        await once(bot, 'login')
+        bot.lookAt = async () => {}
+
+        const baseline = bot.listenerCount('windowOpen')
+        const abort1 = new AbortController()
+        const p1 = bot.openBlock({ position: vec3(1, 64, 1) }, undefined, undefined, { signal: abort1.signal })
+        abort1.abort(new Error('block aborted'))
+        await assert.rejects(p1, /block aborted/)
+        assert.strictEqual(bot.listenerCount('windowOpen'), baseline)
+
+        const abort2 = new AbortController()
+        abort2.abort(new Error('entity pre-aborted'))
+        await assert.rejects(
+          bot.openEntity({ id: 1, position: vec3(0, 0, 0) }, { signal: abort2.signal }),
+          /entity pre-aborted/
+        )
+        assert.strictEqual(bot.listenerCount('windowOpen'), baseline)
+      })
+
+      it('openBlock and openEntity clean up windowOpen listener when activation fails', async () => {
+        server.on('playerJoin', (client) => client.write('login', bot.test.generateLoginPacket()))
+        await once(bot, 'login')
+        bot.lookAt = async () => { throw new Error('lookAt failed') }
+
+        const baseline = bot.listenerCount('windowOpen')
+        await assert.rejects(bot.openBlock({ position: vec3(1, 64, 1) }), /lookAt failed/)
+        assert.strictEqual(bot.listenerCount('windowOpen'), baseline)
+
+        await assert.rejects(bot.openEntity({ id: 1, position: vec3(0, 0, 0) }), /lookAt failed/)
+        assert.strictEqual(bot.listenerCount('windowOpen'), baseline)
+      })
+
+      it('openBlock and openEntity reject promptly on AbortSignal while activation is pending', async () => {
+        server.on('playerJoin', (client) => client.write('login', bot.test.generateLoginPacket()))
+        await once(bot, 'login')
+        bot.lookAt = () => new Promise(() => {})
+
+        const baseline = bot.listenerCount('windowOpen')
+        const abort1 = new AbortController()
+        const p1 = bot.openBlock({ position: vec3(1, 64, 1) }, undefined, undefined, { signal: abort1.signal })
+        abort1.abort(new Error('aborted while activating'))
+        await assert.rejects(p1, /aborted while activating/)
+        assert.strictEqual(bot.listenerCount('windowOpen'), baseline)
+
+        const abort2 = new AbortController()
+        const p2 = bot.openEntity({ id: 1, position: vec3(0, 0, 0) }, { signal: abort2.signal })
+        abort2.abort(new Error('entity aborted while activating'))
+        await assert.rejects(p2, /entity aborted while activating/)
+        assert.strictEqual(bot.listenerCount('windowOpen'), baseline)
+      })
+
+      it('openBlock and openEntity reject promptly on timeout while activation is pending', async () => {
+        server.on('playerJoin', (client) => client.write('login', bot.test.generateLoginPacket()))
+        await once(bot, 'login')
+        bot.lookAt = () => new Promise(() => {})
+
+        const baseline = bot.listenerCount('windowOpen')
+        await assert.rejects(
+          bot.openBlock({ position: vec3(1, 64, 1) }, undefined, undefined, { timeout: 30 }),
+          /did not fire within timeout/
+        )
+        assert.strictEqual(bot.listenerCount('windowOpen'), baseline)
+
+        await assert.rejects(
+          bot.openEntity({ id: 1, position: vec3(0, 0, 0) }, { timeout: 30 }),
+          /did not fire within timeout/
+        )
+        assert.strictEqual(bot.listenerCount('windowOpen'), baseline)
+      })
+
+      it('openBlock resolves without unhandled rejection if windowOpen fires before activation rejects', async () => {
+        server.on('playerJoin', (client) => {
+          client.write('login', bot.test.generateLoginPacket())
+        })
+        await once(bot, 'login')
+
+        let rejectLookAt
+        bot.lookAt = () => new Promise((resolve, reject) => { rejectLookAt = reject })
+
+        const rejections = []
+        const onRejection = (err) => rejections.push(err)
+        process.on('unhandledRejection', onRejection)
+
+        const baseline = bot.listenerCount('windowOpen')
+        try {
+          const openPromise = bot.openBlock({ position: vec3(1, 64, 1) })
+          await sleep(10)
+          const fakeWindow = { id: 1, type: chestData.key ?? chestData.type, slots: [], inventoryStart: 27, inventoryEnd: 63 }
+          bot.emit('windowOpen', fakeWindow)
+          const window = await openPromise
+          assert.strictEqual(window, fakeWindow)
+          rejectLookAt(new Error('late activation failure'))
+          await sleep(20)
+          assert.strictEqual(bot.listenerCount('windowOpen'), baseline)
+          assert.strictEqual(rejections.length, 0)
+        } finally {
+          process.removeListener('unhandledRejection', onRejection)
+        }
+      })
+    })
+
+    describe('villager', () => {
+      const Item = require('prismarine-item')(supportedVersion)
+      const pWindows = require('prismarine-windows')(supportedVersion)
+      const chestData = pWindows.windows['minecraft:generic_9x3'] ?? { type: 'minecraft:chest', slots: 63 }
+      const merchantData = pWindows.windows['minecraft:merchant'] ?? pWindows.windows['minecraft:villager']
+      const villagerType = registry.entitiesByName.villager ? registry.entitiesByName.villager.id : registry.entitiesByName.Villager.id
+      const emeraldId = registry.itemsByName.emerald.id
+      const breadId = registry.itemsByName.bread.id
+
+      const emptyItems = (n) => Array.from({ length: n }, () => Item.toNotch(null))
+      const openWindowPacket = (windowId, winData) => ({
+        windowId,
+        inventoryType: winData.type,
+        windowTitle: chatText(''),
+        slotCount: winData.slots - 36,
+        entityId: 0
+      })
+      const windowItemsPacket = (windowId, items) => ({
+        windowId,
+        stateId: 1,
+        items,
+        carriedItem: Item.toNotch(null)
+      })
+      const getTradeListPacketName = () => {
+        if (bot.supportFeature('useMCTrList')) return 'MC|TrList'
+        if (bot.supportFeature('usetraderlist')) return 'minecraft:trader_list'
+        return 'trade_list'
+      }
+      const makeTradePacket = (windowId, inputCount, outputCount = 1) => ({
+        windowId,
+        trades: [
+          {
+            inputItem1: Item.toNotch(new Item(emeraldId, inputCount)),
+            outputItem: Item.toNotch(new Item(breadId, outputCount)),
+            hasItem2: false,
+            tradeDisabled: false,
+            nbTradeUses: 0,
+            maximumNbTradeUses: 5
+          }
+        ]
+      })
+      const makeVillagerEntity = (id = 1) => ({
+        id,
+        entityType: villagerType,
+        position: vec3(0, 0, 0)
+      })
+
+      async function withUnhandledRejectionCheck (fn) {
+        const rejections = []
+        const onRejection = (err) => rejections.push(err)
+        process.on('unhandledRejection', onRejection)
+        try {
+          await fn()
+          await sleep(20)
+          assert.strictEqual(rejections.length, 0, `Unexpected unhandled rejections: ${rejections.map(e => e.message).join(', ')}`)
+        } finally {
+          process.removeListener('unhandledRejection', onRejection)
+        }
+      }
+
+      it('removes trade_list listener and avoids unhandled rejections when openEntity rejects', async () => {
+        server.on('playerJoin', (client) => client.write('login', bot.test.generateLoginPacket()))
+        await once(bot, 'login')
+
+        const tradeListPacket = getTradeListPacketName()
+        const baseline = bot._client.listenerCount(tradeListPacket)
+        const origOpenEntity = bot.openEntity
+        bot.openEntity = () => Promise.reject(new Error('openEntity failed'))
+
+        try {
+          await withUnhandledRejectionCheck(async () => {
+            await assert.rejects(
+              bot.openVillager(makeVillagerEntity()),
+              /openEntity failed/
+            )
+            assert.strictEqual(bot._client.listenerCount(tradeListPacket), baseline)
+            bot._client.emit(tradeListPacket, makeTradePacket(1, 2))
+          })
+        } finally {
+          bot.openEntity = origOpenEntity
+        }
+      })
+
+      it('forwards AbortSignal to openEntity and cleans up windowOpen and trade_list listeners', async () => {
+        server.on('playerJoin', (client) => client.write('login', bot.test.generateLoginPacket()))
+        await once(bot, 'login')
+        bot.lookAt = async () => {}
+
+        const tradeListPacket = getTradeListPacketName()
+        const baselineTrade = bot._client.listenerCount(tradeListPacket)
+        const baselineWindow = bot.listenerCount('windowOpen')
+        const abort = new AbortController()
+
+        await withUnhandledRejectionCheck(async () => {
+          const promise = bot.openVillager(makeVillagerEntity(), { signal: abort.signal })
+          abort.abort(new Error('villager aborted'))
+          await assert.rejects(promise, /villager aborted/)
+          assert.strictEqual(bot._client.listenerCount(tradeListPacket), baselineTrade)
+          assert.strictEqual(bot.listenerCount('windowOpen'), baselineWindow)
+          bot._client.emit(tradeListPacket, makeTradePacket(1, 2))
+        })
+      })
+
+      it('enforces timeout across the total openVillager operation', async () => {
+        server.on('playerJoin', (client) => {
+          client.write('login', bot.test.generateLoginPacket())
+          client.on('use_entity', () => {
+            setTimeout(() => {
+              client.write('open_window', openWindowPacket(1, merchantData))
+              client.write('window_items', windowItemsPacket(1, emptyItems(merchantData.slots)))
+            }, 50)
+          })
+        })
+        await once(bot, 'login')
+        bot.lookAt = async () => {}
+
+        const tradeListPacket = getTradeListPacketName()
+        const baseline = bot._client.listenerCount(tradeListPacket)
+        const start = Date.now()
+
+        await withUnhandledRejectionCheck(async () => {
+          await assert.rejects(
+            bot.openVillager(makeVillagerEntity(), { timeout: 80 }),
+            /did not fire within timeout/
+          )
+          const elapsed = Date.now() - start
+          assert.ok(elapsed < 140, `Expected total timeout around 80ms, took ${elapsed}ms`)
+          assert.strictEqual(bot._client.listenerCount(tradeListPacket), baseline)
+        })
+      })
+
+      it('removes trade_list listener when opened window has wrong type', async () => {
+        server.on('playerJoin', (client) => {
+          client.write('login', bot.test.generateLoginPacket())
+          client.on('use_entity', () => {
+            client.write('open_window', openWindowPacket(1, chestData))
+            client.write('window_items', windowItemsPacket(1, emptyItems(chestData.slots)))
+          })
+        })
+        await once(bot, 'login')
+        bot.lookAt = async () => {}
+
+        const tradeListPacket = getTradeListPacketName()
+        const baseline = bot._client.listenerCount(tradeListPacket)
+
+        await withUnhandledRejectionCheck(async () => {
+          await assert.rejects(
+            bot.openVillager(makeVillagerEntity()),
+            /Expected minecraft:villager/
+          )
+          assert.strictEqual(bot._client.listenerCount(tradeListPacket), baseline)
+          bot._client.emit(tradeListPacket, makeTradePacket(1, 2))
+        })
+      })
+
+      it('handles malformed trade_list packet without unhandled rejection and cleans up listener', async () => {
+        server.on('playerJoin', (client) => {
+          client.write('login', bot.test.generateLoginPacket())
+          client.on('use_entity', () => {
+            client.write('open_window', openWindowPacket(1, merchantData))
+            client.write('window_items', windowItemsPacket(1, emptyItems(merchantData.slots)))
+            bot._client.emit(tradeListPacket, { windowId: 1 })
+          })
+        })
+        await once(bot, 'login')
+        bot.lookAt = async () => {}
+
+        const tradeListPacket = getTradeListPacketName()
+        const baseline = bot._client.listenerCount(tradeListPacket)
+
+        await withUnhandledRejectionCheck(async () => {
+          await assert.rejects(bot.openVillager(makeVillagerEntity()))
+          assert.strictEqual(bot._client.listenerCount(tradeListPacket), baseline)
+        })
+      })
+
+      it('recovers when a valid trade_list supersedes an earlier malformed one before windowOpen', async () => {
+        server.on('playerJoin', (client) => {
+          client.write('login', bot.test.generateLoginPacket())
+          client.on('use_entity', () => {
+            bot._client.emit(tradeListPacket, { windowId: 1 })
+            bot._client.emit(tradeListPacket, makeTradePacket(1, 4, 2))
+            client.write('open_window', openWindowPacket(1, merchantData))
+            client.write('window_items', windowItemsPacket(1, emptyItems(merchantData.slots)))
+          })
+        })
+        await once(bot, 'login')
+        bot.lookAt = async () => {}
+
+        const tradeListPacket = getTradeListPacketName()
+        const baseline = bot._client.listenerCount(tradeListPacket)
+
+        await withUnhandledRejectionCheck(async () => {
+          const villager = await bot.openVillager(makeVillagerEntity())
+          assert.strictEqual(villager.trades.length, 1)
+          assert.strictEqual(villager.trades[0].inputs[0].count, 4)
+          assert.strictEqual(villager.trades[0].outputs[0].count, 2)
+          villager.close()
+          assert.strictEqual(bot._client.listenerCount(tradeListPacket), baseline)
+        })
+      })
+
+      it('does not let unrelated window IDs overwrite buffered target trades', async () => {
+        server.on('playerJoin', (client) => {
+          client.write('login', bot.test.generateLoginPacket())
+          client.on('use_entity', () => {
+            bot._client.emit(tradeListPacket, makeTradePacket(2, 3, 4))
+            bot._client.emit(tradeListPacket, makeTradePacket(99, 12, 1))
+            client.write('open_window', openWindowPacket(2, merchantData))
+            client.write('window_items', windowItemsPacket(2, emptyItems(merchantData.slots)))
+          })
+        })
+        await once(bot, 'login')
+        bot.lookAt = async () => {}
+
+        const tradeListPacket = getTradeListPacketName()
+        const villager = await bot.openVillager(makeVillagerEntity())
+        assert.strictEqual(villager.trades.length, 1)
+        assert.strictEqual(villager.trades[0].inputs[0].type, emeraldId)
+        assert.strictEqual(villager.trades[0].inputs[0].count, 3)
+        assert.strictEqual(villager.trades[0].outputs[0].type, breadId)
+        assert.strictEqual(villager.trades[0].outputs[0].count, 4)
+        bot.closeWindow(villager)
+      })
+
+      it('preserves ordering across multiple valid trade updates before and after open', async () => {
+        server.on('playerJoin', (client) => {
+          client.write('login', bot.test.generateLoginPacket())
+          client.on('use_entity', () => {
+            bot._client.emit(tradeListPacket, makeTradePacket(3, 2, 1))
+            bot._client.emit(tradeListPacket, makeTradePacket(3, 5, 2))
+            client.write('open_window', openWindowPacket(3, merchantData))
+            client.write('window_items', windowItemsPacket(3, emptyItems(merchantData.slots)))
+          })
+        })
+        await once(bot, 'login')
+        bot.lookAt = async () => {}
+
+        const tradeListPacket = getTradeListPacketName()
+        const villager = await bot.openVillager(makeVillagerEntity())
+        assert.strictEqual(villager.trades[0].inputs[0].count, 5)
+        assert.strictEqual(villager.trades[0].outputs[0].count, 2)
+
+        bot._client.emit(tradeListPacket, makeTradePacket(3, 8, 6))
+        assert.strictEqual(villager.trades[0].inputs[0].count, 8)
+        assert.strictEqual(villager.trades[0].outputs[0].count, 6)
+        bot.closeWindow(villager)
+      })
+
+      it('opens villager, supports trade operations, and removes listener on close', async () => {
+        server.on('playerJoin', (client) => {
+          client.write('login', bot.test.generateLoginPacket())
+          client.on('use_entity', () => {
+            client.write('open_window', openWindowPacket(4, merchantData))
+            client.write('window_items', windowItemsPacket(4, emptyItems(merchantData.slots)))
+            setImmediate(() => {
+              bot._client.emit(tradeListPacket, makeTradePacket(4, 2, 3))
+            })
+          })
+        })
+        await once(bot, 'login')
+        bot.lookAt = async () => {}
+
+        const tradeListPacket = getTradeListPacketName()
+        const baseline = bot._client.listenerCount(tradeListPacket)
+        const villager = await bot.openVillager(makeVillagerEntity())
+
+        assert.strictEqual(bot._client.listenerCount(tradeListPacket), baseline + 1)
+        assert.strictEqual(villager.trades.length, 1)
+        assert.strictEqual(villager.trades[0].realPrice, 2)
+        await assert.rejects(villager.trade(0, 1), /Not enough item 1 to trade/)
+
+        villager.close()
+        assert.strictEqual(bot._client.listenerCount(tradeListPacket), baseline)
+      })
     })
 
     describe('scoreboard', () => {
