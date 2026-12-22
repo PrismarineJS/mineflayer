@@ -39,7 +39,7 @@ if (!isMainThread) {
     pending = new Int32Array(new SharedArrayBuffer(4))
     worker = new Worker(__filename, { workerData: { file, pending } })
     worker.unref()
-    console.log(`trace: ${file}`)
+    console.error(`trace: ${file}`) // not to stdout, which a child process may be answering on
     process.on('exit', () => {
       let n
       while ((n = Atomics.load(pending, 0)) > 0) Atomics.wait(pending, 0, n, 10000)
