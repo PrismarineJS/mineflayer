@@ -2117,6 +2117,28 @@ for (const supportedVersion of mineflayer.testedVersions) {
           client.write('window_items', windowItemsPacket(1, emptyItems(chestData.slots)))
         })
       })
+
+      it('ends the wait for the contents of a window when it closes', async function () {
+        if (!registry.supportFeature('stateIdUsed')) this.skip()
+        const [client] = await once(server, 'playerJoin')
+        client.write('login', bot.test.generateLoginPacket())
+        await bot.test.pluginsLoaded
+        const opened = once(bot, 'windowOpen')
+        client.write('open_window', openWindowPacket(1, chestData))
+        client.write('window_items', windowItemsPacket(1, emptyItems(chestData.slots)))
+        const [window] = await opened
+        const synced = assert.rejects(bot._syncWindow(window), /window was closed/)
+        const started = Date.now()
+        await once(client, 'window_click')
+        bot.closeWindow(window)
+        await synced
+        assert.ok(Date.now() - started < 5000, 'without waiting for the timeout')
+        assert.strictEqual(bot.listenerCount('windowClose'), 0)
+        // the inventory can be asked for again after it was closed
+        bot.closeWindow(bot.inventory)
+        client.once('window_click', () => client.write('window_items', windowItemsPacket(0, emptyItems(46))))
+        await bot._syncWindow(bot.inventory)
+      })
     })
 
     describe('scoreboard', () => {
