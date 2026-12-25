@@ -2117,6 +2117,46 @@ for (const supportedVersion of mineflayer.testedVersions) {
           client.write('window_items', windowItemsPacket(1, emptyItems(chestData.slots)))
         })
       })
+
+      it('a craft whose window closes ends there, and clicks nothing in the window after it', async function () {
+        if (!registry.supportFeature('stateIdUsed')) this.skip()
+        const [client] = await once(server, 'playerJoin')
+        client.write('login', bot.test.generateLoginPacket())
+        await bot.test.pluginsLoaded
+        const planks = registry.itemsByName.oak_planks.id
+        const items = emptyItems(46)
+        items[10] = Item.toNotch(new Item(planks, 5))
+        bot.activateBlock = async () => {
+          client.write('open_window', openWindowPacket(1, pWindows.windows['minecraft:crafting']))
+          client.write('window_items', windowItemsPacket(1, items))
+        }
+        const clicked = []
+        client.on('window_click', ({ windowId, slot }) => {
+          clicked.push([windowId, slot])
+          if (slot > 9) return
+          // a click in the grid is answered with the contents, as the bot has them. After the second plank the window
+          // closes in the same moment, as a death's respawn right behind the contents closes it.
+          const window = bot.currentWindow
+          if (clicked.length === 3) window.once('updateSlot:0', () => bot.closeWindow(window))
+          client.write('window_items', { ...windowItemsPacket(1, window.slots.map(item => Item.toNotch(item))), carriedItem: Item.toNotch(window.selectedItem) })
+        })
+        const recipe = bot.recipesAll(registry.itemsByName.stick.id, null, true).find(({ delta }) => delta.some(({ id }) => id === planks))
+        await assert.rejects(bot.craft(recipe, 1, {}), /window was closed/)
+        assert.deepStrictEqual(clicked, [[1, 10], [1, 1], [1, 4]])
+      })
+
+      it('putSelectedItemRange stops when its window is closed', async () => {
+        const [client] = await once(server, 'playerJoin')
+        client.write('login', bot.test.generateLoginPacket())
+        await bot.test.pluginsLoaded
+        const opened = once(bot, 'windowOpen')
+        client.write('open_window', openWindowPacket(1, chestData))
+        client.write('window_items', windowItemsPacket(1, emptyItems(chestData.slots)))
+        const [window] = await opened
+        window.selectedItem = new Item(registry.itemsByName.stone.id, 5)
+        bot.closeWindow(window)
+        await assert.rejects(bot.putSelectedItemRange(window.inventoryStart, window.inventoryEnd, window, null), /window was closed/)
+      })
     })
 
     describe('scoreboard', () => {
