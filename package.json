@@ -21,8 +21,8 @@
   },
   "license": "MIT",
   "dependencies": {
-    "minecraft-data": "https://codeload.github.com/VolmitSoftware/node-minecraft-data/tar.gz/e8c58c85d54b281bf0d93a18a27b38bf659a9d5f",
-    "minecraft-protocol": "https://codeload.github.com/VolmitSoftware/node-minecraft-protocol/tar.gz/28a372c855c6f7d7b246bf0e38af41f3a89ca765",
+    "minecraft-data": "https://codeload.github.com/VolmitSoftware/node-minecraft-data/tar.gz/0e95d6f8d4416411cf3406889141b80bfff40baf",
+    "minecraft-protocol": "https://codeload.github.com/VolmitSoftware/node-minecraft-protocol/tar.gz/81eae8368862b1f9d4cf2c256ad1f4293327b850",
     "mojangson": "^2.0.4",
     "prismarine-biome": "^1.1.1",
     "prismarine-block": "^1.22.0",
