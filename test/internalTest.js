@@ -13,6 +13,11 @@ const { getPort } = require('./common/util')
 for (const supportedVersion of mineflayer.testedVersions) {
   const registry = require('prismarine-registry')(supportedVersion)
   const version = registry.version
+  // Since 26.3 the teleport confirmation carries the position, so no position_look follows it,
+  // and punch, which replaced arm_animation, is only sent for attacks.
+  const confirmHasPosition = version.version >= 777
+  const teleportReply = confirmHasPosition ? 'teleport_confirm' : 'position_look'
+  const swingAfterUse = confirmHasPosition ? [] : ['arm_animation']
   const Chunk = require('prismarine-chunk')(supportedVersion)
   const Item = require('prismarine-item')(registry)
 
@@ -381,6 +386,9 @@ for (const supportedVersion of mineflayer.testedVersions) {
               x: 1.5,
               y: 80,
               z: 1.5,
+              dx: 0,
+              dy: 0,
+              dz: 0,
               pitch: 0,
               yaw: 0,
               teleportId: 1,
@@ -402,10 +410,13 @@ for (const supportedVersion of mineflayer.testedVersions) {
               x: 1.0,
               y: -2.0,
               z: 0.5,
+              dx: 0,
+              dy: 0,
+              dz: 0,
               pitch: 0,
               yaw: 0,
               teleportId: 2,
-              flags: bot.supportFeature('positionPacketHasBitflags') ? { x: true, y: true, z: true, yaw: false, pitch: false } : 7
+              flags: bot.supportFeature('positionPacketHasBitflags') ? { x: true, y: true, z: true, yaw: false, pitch: false, dx: true, dy: true, dz: true } : 7
             }
 
             // Set a known velocity *before* the relative update
@@ -464,6 +475,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
       it('answers only the latest teleport when a second one lands inside the respawn reply delay', (done) => {
         // After a death the reply to the next teleport waits 1.5 s. A teleport that arrives inside
         // that window replaces it: the deferred reply must not go out with the older coordinates.
+        // Since 26.3 nothing is deferred and each teleport is confirmed on its own tick.
         const teleport = (teleportId, x, y, z) => ({
           x,
           y,
@@ -485,7 +497,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
             await once(bot, 'chunkColumnLoad')
             const replies = []
             client.on('packet', (data, meta) => {
-              if (meta.name === 'position_look') replies.push([data.x, data.y, data.z])
+              if (meta.name === teleportReply) replies.push([data.x, data.y, data.z])
             })
             await client.write('position', teleport(0, 1.5, 80, 1.5))
             while (replies.length === 0) await once(client, 'packet')
@@ -498,7 +510,8 @@ for (const supportedVersion of mineflayer.testedVersions) {
             // Outlive the 1.5 s reply delay.
             await sleep(1700)
 
-            assert.deepStrictEqual(replies, [[1.5, 66, 1.5]], `teleport replies: ${JSON.stringify(replies)}`)
+            const expected = confirmHasPosition ? [[3.5, 80, 3.5], [1.5, 66, 1.5]] : [[1.5, 66, 1.5]]
+            assert.deepStrictEqual(replies, expected, `teleport replies: ${JSON.stringify(replies)}`)
             done()
           } catch (err) {
             done(err)
@@ -532,6 +545,9 @@ for (const supportedVersion of mineflayer.testedVersions) {
             x: 1.5,
             y: 80,
             z: 1.5,
+            dx: 0,
+            dy: 0,
+            dz: 0,
             pitch: 0,
             yaw: 0,
             flags: bot.supportFeature('positionPacketHasBitflags') ? { x: false, y: false, z: false, yaw: false, pitch: false } : 0,
@@ -564,9 +580,9 @@ for (const supportedVersion of mineflayer.testedVersions) {
         await pinned
         await sleep(1500)
         client.off('packet', onPacket)
-        // The reply to the teleport is the only packet that is not grounded.
+        // The reply to the teleport is the only packet that is not grounded. A 26.3 confirmation has no ground flag.
         const airborne = moves.filter(m => m.onGround !== true)
-        assert.deepStrictEqual(airborne, [{ name: 'position_look', onGround: false }], `the teleport reply alone is airborne: ${JSON.stringify(moves)}`)
+        assert.deepStrictEqual(airborne, confirmHasPosition ? [] : [{ name: 'position_look', onGround: false }], `the teleport reply alone is airborne: ${JSON.stringify(moves)}`)
         const reminders = moves.slice(moves.indexOf(airborne[0]) + 1)
         assert.ok(reminders.length > 0, 'the position reminder goes out with physics disabled')
       })
@@ -1858,10 +1874,11 @@ for (const supportedVersion of mineflayer.testedVersions) {
           await bot.activateBlock(block, vec3(-1, 0, 0))
           try {
             const scale = bot.supportFeature('blockPlaceHasHandAndFloatCursor') || bot.supportFeature('blockPlaceHasInsideBlock') ? 1 : 16
-            assert.deepStrictEqual(writes.map(w => w.name), ['block_place', 'arm_animation', 'block_place', 'arm_animation'])
+            assert.deepStrictEqual(writes.map(w => w.name), ['block_place', ...swingAfterUse, 'block_place', ...swingAfterUse])
+            const places = writes.filter(w => w.name === 'block_place')
             const cursor = ({ params }) => [params.cursorX / scale, params.cursorY / scale, params.cursorZ / scale, params.direction]
-            assert.deepStrictEqual(cursor(writes[0]), [0.5, 1, 0.5, 1])
-            assert.deepStrictEqual(cursor(writes[2]), [0, 0.5, 0.5, 4])
+            assert.deepStrictEqual(cursor(places[0]), [0.5, 1, 0.5, 1])
+            assert.deepStrictEqual(cursor(places[1]), [0, 0.5, 0.5, 4])
             done()
           } catch (err) {
             done(err)
@@ -2030,7 +2047,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
           bot.inventory.updateSlot(bot.QUICK_BAR_START, new Item(registry.itemsByName.stone.id, 1))
           await bot._genericPlace({ position: vec3(1, 65, 1) }, vec3(0, 1, 0), { forceLook: 'ignore', swingArm: 'right' })
           try {
-            assert.deepStrictEqual(writes, ['block_place', 'arm_animation'])
+            assert.deepStrictEqual(writes, ['block_place', ...swingAfterUse])
             done()
           } catch (err) {
             done(err)
@@ -2603,7 +2620,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
               bot._client.emit('position', { ...teleport, y: 90, teleportId: 1 })
               assert.deepStrictEqual(writes, [], 'the teleport must not be answered from inside the packet handler')
               await once(bot, 'forcedMove')
-              assert.ok(writes.includes('position_look'), 'the teleport is answered on the next tick')
+              assert.ok(writes.includes(teleportReply), 'the teleport is answered on the next tick')
             } finally {
               bot._client.write = write
             }
@@ -2656,7 +2673,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
               const replies = writes
                 .filter(w => ['pong', 'teleport_confirm', 'position_look'].includes(w.name))
                 .map(w => (w.name === 'pong' ? `pong ${w.params.id}` : w.name))
-              assert.deepStrictEqual(replies, ['pong 1', 'teleport_confirm', 'position_look', 'pong 2'])
+              assert.deepStrictEqual(replies, ['pong 1', 'teleport_confirm', ...(confirmHasPosition ? [] : ['position_look']), 'pong 2'])
             } finally {
               bot._client.write = write
             }
@@ -2693,7 +2710,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
             const replies = []
             const write = bot._client.write.bind(bot._client)
             bot._client.write = (name, params) => {
-              if (name === 'position_look') replies.push(params.y)
+              if (name === teleportReply) replies.push(params.y)
               return write(name, params)
             }
             try {
@@ -2702,7 +2719,8 @@ for (const supportedVersion of mineflayer.testedVersions) {
               bot._client.emit('position', { ...teleport, y: 90, teleportId: 1 })
               bot._client.emit('position', { ...teleport, y: 100, teleportId: 2 })
               await new Promise(resolve => bot.once('physicsTick', resolve))
-              assert.deepStrictEqual(replies, [90, 100], 'each queued teleport gets its own reply on the same tick')
+              // Since 26.3 only the newest teleport is confirmed, as a confirmation also moves the player.
+              assert.deepStrictEqual(replies, confirmHasPosition ? [100] : [90, 100], 'the queued teleports are answered on the same tick')
             } finally {
               bot._client.write = write
             }
@@ -2739,7 +2757,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
             const replies = []
             const write = bot._client.write.bind(bot._client)
             bot._client.write = (name, params) => {
-              if (name === 'position_look') replies.push(params.yaw)
+              if (name === teleportReply) replies.push(params.yRot ?? params.yaw)
               return write(name, params)
             }
             try {
@@ -2845,7 +2863,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
               // Only the transition is simulated; the connection itself stays in play.
               bot._client.emit('state', 'configuration', 'play')
               await sleep(150)
-              assert.ok(!writes.includes('position_look'), 'the teleport from the previous play session is not answered')
+              assert.ok(!writes.includes(teleportReply), 'the teleport from the previous play session is not answered')
             } finally {
               bot._client.write = write
             }
