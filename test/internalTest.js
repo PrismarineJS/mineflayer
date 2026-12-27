@@ -2139,6 +2139,39 @@ for (const supportedVersion of mineflayer.testedVersions) {
         client.once('window_click', () => client.write('window_items', windowItemsPacket(0, emptyItems(46))))
         await bot._syncWindow(bot.inventory)
       })
+
+      it('a craft whose table was closed does not close it again', async function () {
+        if (!registry.supportFeature('stateIdUsed')) this.skip()
+        const [client] = await once(server, 'playerJoin')
+        client.write('login', bot.test.generateLoginPacket())
+        await bot.test.pluginsLoaded
+        const planks = registry.itemsByName.oak_planks.id
+        const items = emptyItems(46)
+        items[10] = Item.toNotch(new Item(planks, 2))
+        bot.activateBlock = async () => {
+          client.write('open_window', openWindowPacket(1, pWindows.windows['minecraft:crafting']))
+          client.write('window_items', windowItemsPacket(1, items))
+        }
+        let closes = 0
+        bot.on('windowClose', () => closes++)
+        const packets = []
+        client.on('close_window', ({ windowId }) => packets.push(windowId))
+        client.on('window_click', ({ slot, stateId }) => {
+          const window = bot.currentWindow
+          // the craft is done, and asks for the contents before it closes the table
+          if (stateId === -1) return bot.closeWindow(window)
+          // a click in the grid is answered with the contents, as the bot has them
+          if (slot <= 9) client.write('window_items', { ...windowItemsPacket(1, window.slots.map(item => Item.toNotch(item))), carriedItem: Item.toNotch(window.selectedItem) })
+        })
+        const recipe = bot.recipesAll(registry.itemsByName.stick.id, null, true).find(({ delta }) => delta.some(({ id }) => id === planks))
+        await assert.rejects(bot.craft(recipe, 1, {}), /window was closed/)
+        // a packet sent after the craft ended: any close before it has arrived too
+        const last = once(client, 'held_item_slot')
+        bot._client.write('held_item_slot', { slotId: 0 })
+        await last
+        assert.strictEqual(closes, 1)
+        assert.deepStrictEqual(packets, [1])
+      })
     })
 
     describe('scoreboard', () => {
