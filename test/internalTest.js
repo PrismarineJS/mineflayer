@@ -591,11 +591,10 @@ for (const supportedVersion of mineflayer.testedVersions) {
         // While the client is in the configuration phase (Velocity/BungeeCord server
         // transfer), sending play-state movement packets gets the bot kicked.
         // NOTE: the mock server's client.on('packet') cannot be used here, because
-        // the server-side mock connection stays in the play state while only the
-        // bot's client transitions to configuration — outbound movement packets then
-        // fail to deserialize on the mock server and are silently dropped. Intercept
-        // the bot's own client.write() instead, which directly captures what the bot
-        // attempts to send, whatever the state.
+        // play-state movement packets fail to deserialize on the mock server once it
+        // is in the configuration state and are silently dropped. Intercept the bot's
+        // own client.write() instead, which directly captures what the bot attempts
+        // to send, whatever the state.
         if (!bot.supportFeature('hasConfigurationState')) {
           this.skip()
           return
@@ -638,6 +637,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
           // not miscounted, then have the proxy pull the client back into the
           // configuration phase.
           await sleep(100)
+          client.once('configuration_acknowledged', () => { client.state = 'configuration' })
           await client.write('start_configuration', {})
           // Confirm the client state actually flipped before observing.
           if (bot._client.state !== 'configuration') {
@@ -696,6 +696,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
             sent.length = 0
             await client.write('position', { ...positionPacket, teleportId: 1 })
             await sleep(100)
+            client.once('configuration_acknowledged', () => { client.state = 'configuration' })
             await client.write('start_configuration', {})
             if (bot._client.state !== 'configuration') {
               await once(bot._client, 'state')
