@@ -700,6 +700,8 @@ for (const supportedVersion of mineflayer.testedVersions) {
             if (bot._client.state !== 'configuration') {
               await once(bot._client, 'state')
             }
+            // The reply isn't delayed since 26.3, so the bot may already have moved before the transfer.
+            if (confirmHasPosition) sent.length = 0
             // Outlive the 1.5 s reply delay.
             await sleep(1700)
 
