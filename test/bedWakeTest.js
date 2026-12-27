@@ -2,28 +2,40 @@
 
 const assert = require('assert')
 const { EventEmitter } = require('events')
-const inject = require('../lib/plugins/bed')
+const { mock } = require('node:test')
+const { testedVersions } = require('../lib/version')
+const injectEntities = require('../lib/plugins/entities')
+const injectBed = require('../lib/plugins/bed')
 
-function sleepingBot () {
-  const bot = new EventEmitter()
-  bot.entity = { id: 1 }
-  bot._client = new EventEmitter()
-  bot._client.write = () => {}
-  inject(bot)
-  bot.emit('entitySleep', bot.entity)
-  return bot
+for (const version of testedVersions) {
+  describe(`bot.wake() ${version}v`, () => wakeTests(version))
 }
 
-describe('bot.wake()', () => {
+function wakeTests (version) {
+  function sleepingBot () {
+    const bot = new EventEmitter()
+    bot.version = version
+    bot.registry = require('prismarine-registry')(version)
+    bot.supportFeature = bot.registry.supportFeature
+    bot._client = new EventEmitter()
+    bot._client.write = () => {}
+    injectEntities(bot)
+    injectBed(bot)
+    bot.entity = { id: 1 }
+    bot.entities[bot.entity.id] = bot.entity
+    bot.emit('entitySleep', bot.entity)
+    return bot
+  }
+
   it('stays pending until the bot itself wakes up', async () => {
     const bot = sleepingBot()
     let settled = false
     const waking = bot.wake().then(() => { settled = true })
-    bot.emit('entityWake', { id: 2 })
+    bot._client.emit('animation', { entityId: 2, animation: 2 })
     await new Promise(resolve => setImmediate(resolve))
     assert.strictEqual(settled, false)
     assert.strictEqual(bot.isSleeping, true)
-    bot.emit('entityWake', bot.entity)
+    bot._client.emit('animation', { entityId: bot.entity.id, animation: 2 })
     await waking
     assert.strictEqual(bot.isSleeping, false)
     assert.strictEqual(bot.listenerCount('wake'), 0)
@@ -32,7 +44,7 @@ describe('bot.wake()', () => {
 
   it('handles a wake event during the write', async () => {
     const bot = sleepingBot()
-    bot._client.write = () => bot.emit('entityWake', bot.entity)
+    bot._client.write = () => bot._client.emit('animation', { entityId: bot.entity.id, animation: 2 })
     await bot.wake()
     assert.strictEqual(bot.isSleeping, false)
   })
@@ -53,12 +65,18 @@ describe('bot.wake()', () => {
     assert.strictEqual(bot.listenerCount('end'), 0)
   })
 
-  it('rejects if the server never confirms waking', async function () {
-    this.timeout(6000)
+  it('rejects if the server never confirms waking', async () => {
     const bot = sleepingBot()
-    await assert.rejects(bot.wake(), /timeout/i)
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+      const waking = bot.wake()
+      mock.timers.runAll()
+      await assert.rejects(waking, /timeout/i)
+    } finally {
+      mock.timers.reset()
+    }
     assert.strictEqual(bot.isSleeping, true)
     assert.strictEqual(bot.listenerCount('wake'), 0)
     assert.strictEqual(bot.listenerCount('end'), 0)
   })
-})
+}
