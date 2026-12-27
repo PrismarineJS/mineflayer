@@ -2099,6 +2099,11 @@ Moves the vehicle :
 
 All the direction are relative to where the bot is looking at
 
+A boat keeps going like this until the next call, and stops being rowed with `bot.moveVehicle(0, 0)`.
+There, left and right turn the boat, and forward is where the boat points, whichever way the bot looks.
+While steering, `bot.vehicle.position`, `bot.vehicle.yaw` and `bot.entity.position` follow the boat.
+Only the first passenger of a boat steers it. Needs Minecraft 1.9 or later.
+
 #### bot.setQuickBarSlot(slot)
 
  * `slot` - 0-8 the quick bar slot to select.
