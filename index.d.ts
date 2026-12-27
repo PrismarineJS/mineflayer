@@ -7,6 +7,9 @@ import { Window } from 'prismarine-windows'
 import { Recipe } from 'prismarine-recipe'
 import { Block } from 'prismarine-block'
 import { Entity } from 'prismarine-entity'
+declare module 'prismarine-entity' {
+  interface Entity { objectData?: number }
+}
 import { ChatMessage } from 'prismarine-chat'
 import { world } from 'prismarine-world'
 import { Registry } from 'prismarine-registry'
@@ -81,7 +84,7 @@ export interface BotEvents {
   health: () => Promise<void> | void
   breath: () => Promise<void> | void
   abilities: (abilities: Abilities) => Promise<void> | void
-  entitySwingArm: (entity: Entity) => Promise<void> | void
+  entitySwingArm: (entity: Entity, animation?: { hand: 'main_hand' | 'off_hand', type: 'none' | 'whack' | 'stab', duration: number }) => Promise<void> | void
   entityHurt: (entity: Entity, source: Entity) => Promise<void> | void
   entityDead: (entity: Entity) => Promise<void> | void
   entityTaming: (entity: Entity) => Promise<void> | void
@@ -116,7 +119,8 @@ export interface BotEvents {
   blockUpdate: (oldBlock: Block | null, newBlock: Block) => Promise<void> | void
   'blockUpdate:(x, y, z)': (oldBlock: Block | null, newBlock: Block | null) => Promise<void> | void
   blockEntityData: (block: Block | null) => Promise<void> | void
-  signOpen: (block: Block | null) => Promise<void> | void
+  transientBlock: (block: Block) => Promise<void> | void
+  signOpen: (block: Block | null, back?: boolean) => Promise<void> | void
   chunkColumnLoad: (entity: Vec3) => Promise<void> | void
   chunkColumnUnload: (entity: Vec3) => Promise<void> | void
   soundEffectHeard: (
@@ -182,9 +186,11 @@ export interface Bot extends TypedEmitter<BotEvents> {
   majorVersion: string
   version: string
   entity: Entity
+  readonly cameraEntity?: Entity
   entities: { [id: string]: Entity }
   fireworkRocketDuration: number
   spawnPoint: Vec3
+  spawnDimension?: string
   game: GameState
   player: Player
   players: { [username: string]: Player }
@@ -465,6 +471,7 @@ export interface chatPatternOptions {
 }
 
 export interface GameState {
+  lastDeathLocation?: { dimensionName: string, location: Vec3 } | null
   levelType: LevelType
   gameMode: GameMode
   hardcore: boolean
@@ -491,6 +498,8 @@ export interface Player {
   username: string
   displayName: ChatMessage
   gamemode: number
+  listOrder?: number
+  showHat?: boolean
   ping: number
   entity: Entity
   skinData: SkinData | undefined
@@ -892,6 +901,10 @@ export class Particle {
   offset: Vec3
   count: number
   movementSpeed: number
+  maxSpeed?: Vec3
+  randomizationType?: string
+  data?: unknown
+  alwaysShow?: boolean
   longDistanceRender: boolean
   static fromNetwork(packet: Object): Particle
 

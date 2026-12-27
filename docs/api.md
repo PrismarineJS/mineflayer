@@ -219,6 +219,7 @@
       - ["blockUpdate" (oldBlock, newBlock)](#blockupdate-oldblock-newblock)
       - ["blockUpdate:(x, y, z)" (oldBlock, newBlock)](#blockupdatex-y-z-oldblock-newblock)
       - ["blockEntityData" (block)](#blockentitydata-block)
+      - ["transientBlock" (block)](#transientblock-block)
       - ["signOpen" (block)](#signopen-block)
       - ["blockPlaced" (oldBlock, newBlock)](#blockplaced-oldblock-newblock)
       - ["chunkColumnLoad" (point)](#chunkcolumnload-point)
@@ -867,6 +868,8 @@ comparison. All listeners receive null for `oldBlock` and `newBlock` and get aut
 
 Your own entity. See `Entity`.
 
+On 26.4, `bot.cameraEntity` gives the entity the server selected for the spectator camera. It defaults to `bot.entity`.
+
 #### bot.entities
 
 All nearby entities. This object is a map of entityId to entity.
@@ -878,6 +881,8 @@ Use this to find out your own name.
 #### bot.spawnPoint
 
 Coordinates to the main spawn point, where all compasses point to.
+
+For global spawn positions, `bot.spawnDimension` holds the namespaced dimension key. On 26.4, `bot.game.lastDeathLocation` holds the recovery compass target as `{ dimensionName, location }`, or `null` when the player has no last death.
 
 #### bot.heldItem
 
@@ -1362,6 +1367,8 @@ Fires when the server sends the abilities packet, with the new [bot.abilities](#
 Fires when an attribute of an entity changes.
 
 #### "entitySwingArm" (entity)
+
+On 26.4 the second argument describes the swing's hand (`main_hand` or `off_hand`), type (`none`, `whack`, or `stab`), and duration in ticks.
 #### "entityHurt" (entity)
 #### "entityDead" (entity)
 #### "entityTaming" (entity)
@@ -1426,9 +1433,15 @@ Note that `oldBlock` may be `null`.
 
 Fires when the server sends new block entity data for a block, for example when a sign's text is updated. `block` is the block at that position with the fresh data (may be `null` if the block is no longer loaded).
 
+#### "transientBlock" (block)
+
+Fires when the server displays a temporary block at `block.position`. The bot's world and collision data keep the actual block state.
+
 #### "signOpen" (block)
 
 Fires when the server opens the sign editor, right after the bot places a sign. `block` is the placed sign (may be `null` if it is not loaded). Respond with [bot.updateSign](#botupdatesignblock-text-back--false).
+
+On 26.4, the second argument is `true` when editing the back. Pass it as the third argument to `bot.updateSign(block, text, back)` to update the requested side.
 
 #### "blockPlaced" (oldBlock, newBlock)
 
@@ -1624,7 +1637,7 @@ Fires when the all of a chat pattern's regexs have matches
 
 #### "particle"
 
-Fires when a particle is created
+Fires when the server creates a particle. For particles with type-specific options, `particle.data` contains the decoded options. On 26.4, this event also includes the optional center particle from an explosion.
 
 ### Functions
 
