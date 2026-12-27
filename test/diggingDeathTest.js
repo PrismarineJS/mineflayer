@@ -54,37 +54,16 @@ describe('digging plugin death handler', () => {
     })
   })
 
-  it('should not throw when death is emitted with problematic event listeners', () => {
+  it('keeps user listeners for the interrupted dig and later digs', () => {
     const bot = createMockBot()
     inject(bot)
-    // Add a listener for diggingAborted that would be removed
-    bot.on('diggingAborted', () => {})
-    bot.on('diggingCompleted', () => {})
-    // Override removeAllListeners to throw (simulating the crash scenario)
-    const origRemoveAll = bot.removeAllListeners.bind(bot)
-    bot.removeAllListeners = (event) => {
-      if (event === 'diggingAborted') {
-        throw new Error('Cannot read properties of undefined')
-      }
-      return origRemoveAll(event)
-    }
-    // The try/catch should protect against this
-    assert.doesNotThrow(() => {
-      bot.emit('death')
-    })
-  })
+    const events = []
+    bot.on('diggingAborted', () => events.push('aborted'))
+    bot.on('diggingCompleted', () => events.push('completed'))
+    bot.stopDigging = () => bot.emit('diggingAborted')
 
-  it('should clean up digging listeners on death when digging is active', () => {
-    const bot = createMockBot()
-    inject(bot)
-    // Simulate active listeners
-    bot.on('diggingAborted', () => {})
-    bot.on('diggingCompleted', () => {})
-    assert.ok(bot.listenerCount('diggingAborted') > 0)
-    assert.ok(bot.listenerCount('diggingCompleted') > 0)
     bot.emit('death')
-    // After death, digging listeners should be removed
-    assert.strictEqual(bot.listenerCount('diggingAborted'), 0)
-    assert.strictEqual(bot.listenerCount('diggingCompleted'), 0)
+    bot.emit('diggingCompleted')
+    assert.deepStrictEqual(events, ['aborted', 'completed'])
   })
 })
