@@ -23,6 +23,10 @@ describe('mounted physics', () => {
     bot._client.emit('set_passengers', { entityId, passengers: [bot.entity.id] })
   }
 
+  function attach (vehicleId) {
+    bot._client.emit('attach_entity', { entityId: bot.entity.id, vehicleId, leash: false })
+  }
+
   async function mount (version) {
     bot = new EventEmitter()
     bot.version = version
@@ -40,7 +44,8 @@ describe('mounted physics', () => {
     bot._client.emit('login', { entityId: 1 })
     bot.emit('login')
     await teleport(1)
-    board(9)
+    if (version === '1.8.8') attach(9)
+    else board(9)
   }
 
   function mountedTest (version, title, run) {
@@ -51,6 +56,21 @@ describe('mounted physics', () => {
   }
 
   afterEach(() => { bot.emit('end') })
+
+  async function assertRiding () {
+    bot.entity.velocity.x = 0.2
+    await bot.waitForTicks(1)
+    assert.strictEqual(bot.entity.position.x, 0)
+    assert.ok(packets.length > 0)
+    assert.ok(packets.every(p => p.name === 'look'))
+  }
+
+  async function assertMoving () {
+    bot.entity.velocity.x = 0.2
+    await bot.waitForTicks(1)
+    assert.ok(bot.entity.position.x > 0)
+    assert.ok(packets.some(p => (p.name === 'position' || p.name === 'position_look') && p.x > 0))
+  }
 
   mountedTest('1.20.4', 'keeps ticking and sends look without moving the rider', async () => {
     bot.entity.position.x = 5
@@ -72,22 +92,27 @@ describe('mounted physics', () => {
     mountedTest('1.16.5', `resumes movement after ${reason}`, async () => {
       bot._client.emit(name, packet)
       await teleport(2)
-      bot.entity.velocity.x = 0.2
-      await bot.waitForTicks(1)
-      assert.ok(bot.entity.position.x > 0)
-      assert.ok(packets.some(p => (p.name === 'position' || p.name === 'position_look') && p.x > 0))
+      await assertMoving()
     })
   }
+
+  mountedTest('1.16.5', 'resumes movement on passenger removal without a teleport', async () => {
+    await assertRiding()
+    bot._client.emit('set_passengers', { entityId: 9, passengers: [] })
+    await assertMoving()
+  })
+
+  mountedTest('1.8.8', 'rides and dismounts using attach_entity', async () => {
+    await assertRiding()
+    attach(-1)
+    await assertMoving()
+  })
 
   mountedTest('1.16.5', 'keeps riding when the previous vehicle loses its passengers and disappears', async () => {
     board(10)
     bot._client.emit('set_passengers', { entityId: 9, passengers: [] })
     bot._client.emit('entity_destroy', { entityIds: [9] })
     await teleport(2)
-    bot.entity.velocity.x = 0.2
-    await bot.waitForTicks(1)
-    assert.strictEqual(bot.entity.position.x, 0)
-    assert.ok(packets.length > 0)
-    assert.ok(packets.every(p => p.name === 'look'))
+    await assertRiding()
   })
 })
