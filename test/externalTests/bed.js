@@ -1,5 +1,5 @@
 const assert = require('assert')
-const { once, onceWithCleanup } = require('../../lib/promise_utils')
+const { onceWithCleanup } = require('../../lib/promise_utils')
 
 module.exports = () => async (bot) => {
   // The bed is placed relative to the bot; blockAt cannot see it until the
@@ -38,12 +38,10 @@ module.exports = () => async (bot) => {
 
   // Sleep
   assert(!bot.isSleeping)
-  const wakePromise = once(bot, 'wake')
   await bot.sleep(bot.blockAt(bedPos1))
 
   // Wake
   assert(bot.isSleeping)
   await bot.wake()
-  await wakePromise
   assert(!bot.isSleeping)
 }

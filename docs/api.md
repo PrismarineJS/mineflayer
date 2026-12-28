@@ -1857,9 +1857,9 @@ Return true if `bedBlock` is a bed
 
 #### bot.wake()
 
-This function returns a `Promise`, with `void` as its argument upon completion.
-
-Get out of bed.
+Ask the server to get the bot out of bed. The promise resolves when the bot
+emits `wake` and `bot.isSleeping` is false. It rejects if the bot is already
+awake, disconnects, or receives no wake event within 3 seconds.
 
 #### bot.setControlState(control, state)
 
