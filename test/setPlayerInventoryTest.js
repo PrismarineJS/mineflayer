@@ -46,6 +46,34 @@ describe('inventory plugin set_player_inventory handler', () => {
     assert.strictEqual(bot.inventory.slots[36]?.count, 5)
   })
 
+  it('keeps the updated item when a heldItemChanged listener closes the open container', () => {
+    const bot = createMockBot('1.21.4')
+    const windows = require('prismarine-windows')('1.21.4')
+    const Item = require('prismarine-item')('1.21.4')
+    const stoneId = bot.registry.itemsByName.stone.id
+    const diamondId = bot.registry.itemsByName.diamond.id
+    const notchDiamond = { itemId: diamondId, itemCount: 5, addedComponentCount: 0, removedComponentCount: 0, components: [], removeComponents: [] }
+
+    const furnace = windows.createWindow(1, 'minecraft:furnace', 'Furnace', 3)
+    bot.quickBarSlot = 0
+    bot.inventory.updateSlot(36, new Item(stoneId, 2))
+    furnace.updateSlot(30, new Item(stoneId, 2))
+    bot.currentWindow = furnace
+
+    let seenItem = null
+    bot.once('heldItemChanged', (item) => {
+      seenItem = item
+      bot.closeWindow(furnace)
+    })
+
+    bot._client.emit('set_player_inventory', { slotId: 0, contents: notchDiamond })
+
+    assert.strictEqual(seenItem?.name, 'diamond')
+    assert.strictEqual(seenItem?.count, 5)
+    assert.strictEqual(bot.inventory.slots[36]?.name, 'diamond')
+    assert.strictEqual(bot.inventory.slots[36]?.count, 5)
+  })
+
   it('ignores out-of-range player inventory slot indices', () => {
     const bot = createMockBot('1.21.4')
     const itemId = bot.registry.itemsByName.dirt.id
