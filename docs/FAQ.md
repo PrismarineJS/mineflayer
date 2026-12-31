@@ -171,7 +171,9 @@ This is what happens when either you gave mineflayer the wrong server version, o
 
 ### `TypeError: Cannot read property '?' of undefined`
 
-You may be trying to use something on the bot object that isn't there yet, try calling the statement after the `spawn` event
+Some properties are not available immediately after `createBot()` returns. For
+example, `bot.entity` may be `undefined` during startup. Wait for the
+[`spawn` event](api.md#spawn) before accessing `bot.entity.position`.
 
 ### `SyntaxError: Unexpected token '?'`
 
