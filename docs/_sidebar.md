@@ -4,6 +4,7 @@
   - [FAQ](FAQ.md)
   - [Demos](demos.md)
   - [Tutorial](tutorial.md)
+  - [Async code and loops](async.md)
   - [Unstable API](unstable_api.md)
   - [Contribute](CONTRIBUTING.md)
   - [History](history.md)
