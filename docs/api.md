@@ -1205,7 +1205,7 @@ Only emitted when a player chats publicly.
  * `username` - who said the message (compare with `bot.username` to ignore your own chat)
  * `message` - stripped of all color and control characters
  * `translate` - chat message type. Null for most bukkit chat messages
- * `jsonMsg` - unmodified JSON message from the server
+ * `jsonMsg` - [ChatMessage](https://github.com/PrismarineJS/prismarine-chat) object containing the formatted message
  * `matches` - array of returned matches from regular expressions. May be null
 
 #### "whisper" (username, message, translate, jsonMsg, matches)
@@ -1215,14 +1215,14 @@ Only emitted when a player chats to you privately.
  * `username` - who said the message
  * `message` - stripped of all color and control characters
  * `translate` - chat message type. Null for most bukkit chat messages
- * `jsonMsg` - unmodified JSON message from the server
+ * `jsonMsg` - [ChatMessage](https://github.com/PrismarineJS/prismarine-chat) object containing the formatted message
  * `matches` - array of returned matches from regular expressions. May be null
 
 #### "actionBar" (jsonMsg, verified)
 
 Emitted for every server message which appears on the Action Bar.
 
- * `jsonMsg` - unmodified JSON message from the server
+ * `jsonMsg` - [ChatMessage](https://github.com/PrismarineJS/prismarine-chat) object containing the formatted message
  * `verified` -> null if non signed, true if signed and correct, false if signed and incorrect
 
 #### "message" (jsonMsg, position, sender, verified)
@@ -1243,7 +1243,9 @@ Emitted for every server message, including chats.
 
 #### "messagestr" (message, messagePosition, jsonMsg, sender, verified)
 
-Alias for the "message" event but it calls .toString() on the prismarine-message object to get a string for the message before emitting.
+Emitted alongside the "message" event. `message` is the result of calling `jsonMsg.toString()`.
+
+ * `jsonMsg` - the same [ChatMessage](https://github.com/PrismarineJS/prismarine-chat) object passed to the "message" event
 
  * `sender` - UUID of sender if known (1.16+), else null
 
