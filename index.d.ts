@@ -346,7 +346,7 @@ export interface Bot extends TypedEmitter<BotEvents> {
 
   useOn: (targetEntity: Entity) => void
 
-  attack: (entity: Entity) => void
+  attack: (entity: Entity, swing?: boolean) => void
 
   swingArm: (hand: 'left' | 'right' | undefined, showHand?: boolean) => void
 
