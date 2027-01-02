@@ -105,6 +105,49 @@ for (const supportedVersion of mineflayer.testedVersions) {
         }
         return loginPacket
       }
+
+      bot.test.generateRespawnPacket = () => {
+        const loginPacket = bot.test.generateLoginPacket()
+        let respawnPacket
+        if (bot.supportFeature('usesLoginPacket')) {
+          loginPacket.worldName = 'minecraft:overworld'
+          loginPacket.hashedSeed = [0, 0]
+          respawnPacket = {
+            // 1.19+ the `dimension` filed is a string in respawn packet and undefined in login packet, in previous versions it's same NBT data in login/respawn
+            dimension: bot.supportFeature('dimensionDataInCodec') ? 'minecraft:overworld' : loginPacket.dimension,
+            worldName: loginPacket.worldName,
+            hashedSeed: loginPacket.hashedSeed,
+            gamemode: 0,
+            previousGamemode: 255,
+            isDebug: false,
+            isFlat: false,
+            copyMetadata: true,
+            death: {
+              dimensionName: '',
+              location: {
+                x: 0,
+                y: 0,
+                z: 0
+              }
+            }
+          }
+          if (bot.supportFeature('spawnRespawnWorldDataField')) {
+            respawnPacket = {
+              worldState: respawnPacket
+            }
+            respawnPacket.worldState.name = loginPacket.worldName
+            respawnPacket.worldState.dimension = loginPacket.dimension
+          }
+        } else {
+          respawnPacket = {
+            dimension: 0,
+            hashedSeed: [0, 0],
+            gamemode: 0,
+            levelType: 'default'
+          }
+        }
+        return respawnPacket
+      }
     })
     afterEach((done) => {
       if (bot._client.ended) done()
@@ -759,45 +802,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
       const goldId = 41
       it('switchWorld respawn', (done) => {
         const loginPacket = bot.test.generateLoginPacket()
-        let respawnPacket
-        if (bot.supportFeature('usesLoginPacket')) {
-          loginPacket.worldName = 'minecraft:overworld'
-          loginPacket.hashedSeed = [0, 0]
-          loginPacket.entityId = 0
-          respawnPacket = {
-            // 1.19+ the `dimension` filed is a string in respawn packet and undefined in login packet, in previous versions it's same NBT data in login/respawn
-            dimension: bot.supportFeature('dimensionDataInCodec') ? 'minecraft:overworld' : loginPacket.dimension,
-            worldName: loginPacket.worldName,
-            hashedSeed: loginPacket.hashedSeed,
-            gamemode: 0,
-            previousGamemode: 255,
-            isDebug: false,
-            isFlat: false,
-            copyMetadata: true,
-            death: {
-              dimensionName: '',
-              location: {
-                x: 0,
-                y: 0,
-                z: 0
-              }
-            }
-          }
-          if (bot.supportFeature('spawnRespawnWorldDataField')) {
-            respawnPacket = {
-              worldState: respawnPacket
-            }
-            respawnPacket.worldState.name = loginPacket.worldName
-            respawnPacket.worldState.dimension = loginPacket.dimension
-          }
-        } else {
-          respawnPacket = {
-            dimension: 0,
-            hashedSeed: [0, 0],
-            gamemode: 0,
-            levelType: 'default'
-          }
-        }
+        const respawnPacket = bot.test.generateRespawnPacket()
         const chunk = bot.test.buildChunk()
         chunk.setBlockType(pos, goldId)
         const chunkPacket = generateChunkPacket(chunk)
@@ -2009,6 +2014,54 @@ for (const supportedVersion of mineflayer.testedVersions) {
             assert.strictEqual(bot.quickBarSlot, 0)
             assert.deepStrictEqual(sent, [3, 3, 0])
             assert.deepStrictEqual(changes, [3, 0])
+            done()
+          } catch (err) {
+            done(err)
+          }
+        })
+      })
+
+      it('holds slot 0 after a respawn and tells the server', (done) => {
+        server.on('playerJoin', async (client) => {
+          try {
+            const sent = collectHeldItemSlots(client)
+            const changes = []
+            bot.on('heldItemChanged', () => changes.push(bot.quickBarSlot))
+            client.write('login', bot.test.generateLoginPacket())
+            client.write('held_item_slot', { slot: 0 })
+            await sleep(300)
+            bot.setQuickBarSlot(3)
+            let slotAtRespawn = null
+            bot.once('respawn', () => { slotAtRespawn = bot.quickBarSlot })
+            client.write('respawn', bot.test.generateRespawnPacket())
+            await sleep(300)
+            assert.strictEqual(slotAtRespawn, 0)
+            assert.strictEqual(bot.quickBarSlot, 0)
+            assert.deepStrictEqual(sent, [3, 0])
+            assert.deepStrictEqual(changes.slice(-2), [3, 0])
+            bot.setQuickBarSlot(3)
+            await sleep(300)
+            assert.deepStrictEqual(sent, [3, 0, 3])
+            done()
+          } catch (err) {
+            done(err)
+          }
+        })
+      })
+
+      it('holds the slot the server names after a respawn, as on a dimension change', (done) => {
+        server.on('playerJoin', async (client) => {
+          try {
+            const sent = collectHeldItemSlots(client)
+            client.write('login', bot.test.generateLoginPacket())
+            client.write('held_item_slot', { slot: 0 })
+            await sleep(300)
+            bot.setQuickBarSlot(3)
+            client.write('respawn', bot.test.generateRespawnPacket())
+            client.write('held_item_slot', { slot: 3 })
+            await sleep(300)
+            assert.strictEqual(bot.quickBarSlot, 3)
+            assert.strictEqual(sent.at(-1), 3)
             done()
           } catch (err) {
             done(err)
